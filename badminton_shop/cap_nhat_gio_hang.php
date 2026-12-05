@@ -4,6 +4,7 @@ require_once __DIR__ . '/cau_hinh/phan_quyen.php';
 
 kiemTraQuyen(['KhachHang']);
 
+
 // Chỉ chấp nhận POST
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     header("Location: gio_hang.php");
