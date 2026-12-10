@@ -1,4 +1,3 @@
-
 <?php
 require_once __DIR__ . '/cau_hinh/phan_quyen.php';
 
@@ -43,6 +42,14 @@ $cauLenh = $ketNoi->prepare(
             bt.mauSac,
             bt.size,
             bt.giaBan,
+            bt.hinhAnh AS hinhAnhBienThe,
+            (SELECT b.hinhAnh FROM bien_the b
+             WHERE b.sanPham_id = bt.sanPham_id
+               AND b.mauSac = bt.mauSac
+               AND b.trangThai = 1
+               AND b.hinhAnh IS NOT NULL
+               AND b.hinhAnh <> ''
+             ORDER BY b.id LIMIT 1) AS hinhAnhCungMau,
             sp.id AS sanPham_id,
             sp.tenSP,
             sp.hinhAnh,
@@ -128,10 +135,10 @@ unset(
     <style>
 
         :root {
-            --hong: #e91e63;
-            --hong-dam: #ad1457;
-            --hong-nhat: #fff5f8;
-            --den: #18181b;
+            --hong: #8fbaa0;
+            --hong-dam: #6f987e;
+            --hong-nhat: #f6fbf7;
+            --den: #294b36;
         }
 
         body {
@@ -167,13 +174,13 @@ unset(
             width: 100px;
             height: 120px;
             object-fit: contain;
-            background: #fafafa;
+            background: #f6fbf7;
             border-radius: 10px;
         }
 
         .ten-san-pham {
             font-weight: bold;
-            color: #222;
+            color: #294b36;
         }
 
         .ten-san-pham:hover {
@@ -340,7 +347,7 @@ unset(
         <div class="khung text-center py-5">
 
             <i class="bi bi-cart-x"
-               style="font-size: 80px; color: #e91e63">
+               style="font-size: 80px; color: #8fbaa0">
             </i>
 
             <h3 class="fw-bold mt-3">
@@ -384,9 +391,20 @@ unset(
 
                         <?php
 
-                        $duongDanAnh =
-                            'hinh_anh/san_pham/'
-                            . basename($sp['hinhAnh'] ?? '');
+                        $duongDanAnh = '';
+                        // Uu tien anh bien the, anh cung mau, roi anh goc.
+                        foreach ([
+                            ['hinh_anh/bien_the/', $sp['hinhAnhBienThe']],
+                            ['hinh_anh/bien_the/', $sp['hinhAnhCungMau']],
+                            ['hinh_anh/san_pham/', $sp['hinhAnh']]
+                        ] as [$thuMuc, $tenAnh]) {
+                            if (empty($tenAnh)) continue;
+                            $tenAnh = basename($tenAnh);
+                            if (is_file(__DIR__ . '/' . $thuMuc . $tenAnh)) {
+                                $duongDanAnh = $thuMuc . rawurlencode($tenAnh);
+                                break;
+                            }
+                        }
 
                         $thanhTien =
                             $sp['giaBan'] * $sp['soLuong'];
@@ -401,8 +419,7 @@ unset(
                                 <a href="chi_tiet_san_pham.php?id=<?= (int)$sp['sanPham_id'] ?>">
 
                                     <?php if (
-                                        !empty($sp['hinhAnh']) &&
-                                        is_file(__DIR__ . '/' . $duongDanAnh)
+                                        $duongDanAnh !== ''
                                     ): ?>
 
                                         <img
@@ -542,7 +559,7 @@ unset(
                                         <button type="submit"
                                                 name="hanhDong"
                                                 value="capNhat"
-                                                class="btn btn-outline-danger btn-sm">
+                                                class="btn btn-outline-success btn-sm">
 
                                             Cập nhật
 

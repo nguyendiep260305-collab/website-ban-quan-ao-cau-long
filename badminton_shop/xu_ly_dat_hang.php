@@ -1,7 +1,7 @@
 
 <?php
 require_once __DIR__ . '/cau_hinh/phan_quyen.php';
-
+require_once __DIR__ . '/cau_hinh/tinh_khuyen_mai.php';
 kiemTraQuyen(['KhachHang']);
 
 // Chỉ chấp nhận phương thức POST
@@ -37,6 +37,10 @@ $phuongThuc_id = filter_input(
 
 $ghiChu = is_string($_POST['ghiChu'] ?? null)
     ? trim($_POST['ghiChu'])
+    : '';
+    // Nhận mã giảm giá
+$maKhuyenMai = is_string($_POST['maKhuyenMai'] ?? null)
+    ? strtoupper(trim($_POST['maKhuyenMai']))
     : '';
 
 if (
@@ -148,6 +152,7 @@ try {
     $cauLenh = $ketNoi->prepare(
         "SELECT ct.id AS chiTiet_id,
                 ct.bienThe_id,
+                bt.sanPham_id,
                 ct.soLuong,
                 bt.mauSac,
                 bt.size,
@@ -221,53 +226,70 @@ try {
 
     }
 
-    // Tính lại tiền trên máy chủ
-    $phiVanChuyen = 30000;
-    $tienGiamGia = 0;
+   // Tính lại tiền trên máy chủ
+$phiVanChuyen = 30000;
+$tienGiamGia = 0;
 
-    $tongTien = $tienHang
-        + $phiVanChuyen
-        - $tienGiamGia;
+// Kiểm tra và tính khuyến mãi
+if ($maKhuyenMai !== '') {
+
+    $ketQuaKhuyenMai = tinhKhuyenMai(
+        $ketNoi,
+        $maKhuyenMai,
+        $danhSachSanPham,
+        true
+    );
+
+    $tienGiamGia = $ketQuaKhuyenMai['tienGiamGia'];
+
+}
+
+// Tính tổng tiền sau giảm giá
+$tongTien = $tienHang
+    + $phiVanChuyen
+    - $tienGiamGia;
 
     // 7. Tạo mã đơn hàng
     $maDonHang = 'DH'
         . date('YmdHis')
         . strtoupper(bin2hex(random_bytes(3)));
 
-    // 8. Lưu đơn hàng
-    $cauLenh = $ketNoi->prepare(
-        "INSERT INTO don_hang
-            (maDonHang,
-             khachHang_id,
-             diaChi_id,
-             tenNguoiNhan,
-             sdtNhanHang,
-             diaChiNhanHang,
-             ngayDat,
-             tienHang,
-             phiVanChuyen,
-             tienGiamGia,
-             tongTien,
-             trangThai,
-             ghiChu)
-         VALUES
-            (?, ?, ?, ?, ?, ?, NOW(),
-             ?, ?, ?, ?, 'ChoXacNhan', ?)"
-    );
+    /// 8. Lưu đơn hàng
+$cauLenh = $ketNoi->prepare(
+    "INSERT INTO don_hang
+        (maDonHang,
+         khachHang_id,
+         diaChi_id,
+         tenNguoiNhan,
+         sdtNhanHang,
+         diaChiNhanHang,
+         ngayDat,
+         tienHang,
+         phiVanChuyen,
+         tienGiamGia,
+         maKhuyenMai,
+         tongTien,
+         trangThai,
+         ghiChu)
+     VALUES
+        (?, ?, ?, ?, ?, ?, NOW(),
+         ?, ?, ?, ?, ?, 'ChoXacNhan', ?)"
+);
 
-    $cauLenh->execute([
-        $maDonHang,
-        $khachHang_id,
-        $diaChi_id,
-        $diaChi['tenNguoiNhan'],
-        $diaChi['sdt'],
-        $diaChiNhanHang,
-        $tienHang,
-        $phiVanChuyen,
-        $tienGiamGia,
-        $tongTien,
-        $ghiChu
-    ]);
+$cauLenh->execute([
+    $maDonHang,
+    $khachHang_id,
+    $diaChi_id,
+    $diaChi['tenNguoiNhan'],
+    $diaChi['sdt'],
+    $diaChiNhanHang,
+    $tienHang,
+    $phiVanChuyen,
+    $tienGiamGia,
+    $ketQuaKhuyenMai['maKhuyenMai'] ?? null,
+    $tongTien,
+    $ghiChu
+]);
 
     $donHang_id = (int)$ketNoi->lastInsertId();
 

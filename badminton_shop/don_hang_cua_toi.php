@@ -1,8 +1,11 @@
-
 <?php
 require_once __DIR__ . '/cau_hinh/phan_quyen.php';
 
 kiemTraQuyen(['KhachHang']);
+if (empty($_SESSION['maBaoMat'])) {
+    $_SESSION['maBaoMat'] =
+        bin2hex(random_bytes(32));
+}
 
 function hienThi($giaTri) {
     return htmlspecialchars(
@@ -118,7 +121,15 @@ $danhSachDonHang = $cauLenh->fetchAll();
 // Lấy sản phẩm trong từng đơn hàng
 $lenhChiTiet = $ketNoi->prepare(
     "SELECT ct.*,
-            sp.hinhAnh
+            sp.hinhAnh,
+            CASE WHEN bt.mauSac COLLATE utf8mb4_unicode_ci = ct.mauSac COLLATE utf8mb4_unicode_ci THEN bt.hinhAnh ELSE NULL END AS hinhAnhBienThe,
+            (SELECT b.hinhAnh FROM bien_the b
+             WHERE b.sanPham_id = bt.sanPham_id
+               AND b.mauSac COLLATE utf8mb4_unicode_ci = ct.mauSac COLLATE utf8mb4_unicode_ci
+               AND b.trangThai = 1
+               AND b.hinhAnh IS NOT NULL
+               AND b.hinhAnh <> ''
+             ORDER BY b.id LIMIT 1) AS hinhAnhCungMau
      FROM chi_tiet_don_hang ct
      LEFT JOIN bien_the bt
         ON ct.bienThe_id = bt.id
@@ -161,14 +172,14 @@ unset($dh);
     <style>
 
         :root {
-            --hong: #e91e63;
-            --hong-dam: #ad1457;
-            --hong-nhat: #fff5f8;
+            --xanh: #8fbaa0;
+            --xanh-dam: #6f987e;
+            --xanh-nhat: #f6fbf7;
         }
 
         body {
-            background: var(--hong-nhat);
-            color: #18181b;
+            background: var(--xanh-nhat);
+            color: #294b36;
             font-family: Arial, sans-serif;
         }
 
@@ -177,7 +188,7 @@ unset($dh);
         }
 
         .dau-trang {
-            background: var(--hong-dam);
+            background: var(--xanh-dam);
             padding: 20px 0;
         }
 
@@ -197,7 +208,7 @@ unset($dh);
         }
 
         .chu-hong {
-            color: var(--hong);
+            color: var(--xanh);
         }
 
         .bo-loc {
@@ -210,8 +221,8 @@ unset($dh);
         .nut-loc {
             white-space: nowrap;
             padding: 12px 18px;
-            color: #555;
-            background: #fff5f8;
+            color: #526b5a;
+            background: #f6fbf7;
             border-radius: 8px;
             font-weight: bold;
             font-size: 14px;
@@ -219,7 +230,7 @@ unset($dh);
 
         .nut-loc:hover,
         .nut-loc.dang-chon {
-            background: var(--hong);
+            background: var(--xanh);
             color: white;
         }
 
@@ -227,13 +238,13 @@ unset($dh);
             width: 90px;
             height: 105px;
             object-fit: contain;
-            background: #fafafa;
+            background: #f6fbf7;
             border-radius: 10px;
         }
 
         .nut-hong {
             display: inline-block;
-            background: var(--hong);
+            background: var(--xanh);
             color: white;
             border: none;
             padding: 11px 20px;
@@ -242,32 +253,32 @@ unset($dh);
         }
 
         .nut-hong:hover {
-            background: var(--hong-dam);
+            background: var(--xanh-dam);
             color: white;
         }
 
         .nut-vien {
             display: inline-block;
-            border: 1px solid var(--hong);
-            color: var(--hong);
+            border: 1px solid var(--xanh);
+            color: var(--xanh);
             padding: 10px 20px;
             border-radius: 8px;
             font-weight: bold;
         }
 
         .nut-vien:hover {
-            background: #fce4ec;
-            color: var(--hong-dam);
+            background: #e6f2e9;
+            color: var(--xanh-dam);
         }
 
         .tong-tien {
             font-size: 25px;
             font-weight: 900;
-            color: var(--hong);
+            color: var(--xanh);
         }
 
         .chan-trang {
-            background: #18181b;
+            background: #294b36;
             color: white;
             padding: 30px;
             margin-top: 50px;
@@ -327,7 +338,27 @@ unset($dh);
 
 <main class="container py-4"
       style="max-width: 1100px">
+        <?php if (isset($_SESSION['thongBaoHuyDon'])): ?>
 
+    <div class="alert alert-<?=
+        hienThi($_SESSION['loaiThongBaoHuyDon'] ?? 'info')
+    ?> alert-dismissible fade show">
+
+        <?= hienThi($_SESSION['thongBaoHuyDon']) ?>
+
+        <button type="button"
+                class="btn-close"
+                data-bs-dismiss="alert">
+        </button>
+
+    </div>
+
+    <?php
+    unset($_SESSION['thongBaoHuyDon']);
+    unset($_SESSION['loaiThongBaoHuyDon']);
+    ?>
+
+<?php endif; ?>
     <p class="text-secondary">
 
         <a href="index.php" class="text-secondary">
@@ -503,9 +534,20 @@ unset($dh);
 
                 <?php
 
-                $duongDanAnh =
-                    'hinh_anh/san_pham/'
-                    . basename($sp['hinhAnh'] ?? '');
+                $duongDanAnh = '';
+                // Uu tien anh bien the, anh cung mau, roi anh goc.
+                foreach ([
+                    ['hinh_anh/bien_the/', $sp['hinhAnhBienThe']],
+                    ['hinh_anh/bien_the/', $sp['hinhAnhCungMau']],
+                    ['hinh_anh/san_pham/', $sp['hinhAnh']]
+                ] as [$thuMuc, $tenAnh]) {
+                    if (empty($tenAnh)) continue;
+                    $tenAnh = basename($tenAnh);
+                    if (is_file(__DIR__ . '/' . $thuMuc . $tenAnh)) {
+                        $duongDanAnh = $thuMuc . rawurlencode($tenAnh);
+                        break;
+                    }
+                }
 
                 ?>
 
@@ -513,8 +555,7 @@ unset($dh);
                             border-bottom pb-3 mb-3">
 
                     <?php if (
-                        !empty($sp['hinhAnh']) &&
-                        is_file(__DIR__ . '/' . $duongDanAnh)
+                        $duongDanAnh !== ''
                     ): ?>
 
                         <img
@@ -675,6 +716,133 @@ unset($dh);
                     Xem chi tiết
 
                 </a>
+                   <?php if ($dh['trangThai'] === 'HoanThanh'): ?>
+
+    <a href="danh_gia.php?id=<?= (int)$dh['id'] ?>"
+       class="btn text-white"
+       style="background: #8fbaa0;">
+
+        <i class="bi bi-star"></i>
+        Đánh giá
+
+    </a>
+
+<?php endif; ?>
+<!-- Khách hàng hủy đơn hàng -->
+
+<?php if (
+    $dh['trangThai'] === 'ChoXacNhan'
+    && $dh['trangThaiThanhToan'] === 'ChuaThanhToan'
+): ?>
+
+    <button type="button"
+            class="btn btn-outline-danger"
+            data-bs-toggle="modal"
+            data-bs-target="#huyDon<?= (int)$dh['id'] ?>">
+
+        <i class="bi bi-x-circle"></i>
+        Hủy đơn hàng
+
+    </button>
+
+    <!-- Hộp thoại hủy đơn -->
+
+    <div class="modal fade"
+         id="huyDon<?= (int)$dh['id'] ?>"
+         tabindex="-1"
+         aria-hidden="true">
+
+        <div class="modal-dialog modal-dialog-centered">
+
+            <div class="modal-content">
+
+                <form method="POST"
+                      action="huy_don_hang.php">
+
+                    <div class="modal-header">
+
+                        <h5 class="modal-title text-danger">
+
+                            <i class="bi bi-x-circle"></i>
+                            Hủy đơn hàng
+
+                        </h5>
+
+                        <button type="button"
+                                class="btn-close"
+                                data-bs-dismiss="modal">
+                        </button>
+
+                    </div>
+
+                    <div class="modal-body">
+
+                        <input type="hidden"
+                               name="id"
+                               value="<?= (int)$dh['id'] ?>">
+
+                        <input type="hidden"
+                               name="maBaoMat"
+                               value="<?= hienThi($_SESSION['maBaoMat']) ?>">
+
+                        <p>
+                            Bạn có chắc chắn muốn hủy
+                            đơn hàng này không?
+                        </p>
+
+                        <div class="alert alert-warning">
+
+                            Đơn hàng sau khi hủy
+                            sẽ không thể khôi phục.
+                            Nếu bạn đã chuyển khoản,
+                            vui lòng liên hệ cửa hàng
+                            trước khi hủy.
+
+                        </div>
+
+                        <label class="form-label fw-bold">
+
+                            Lý do hủy đơn hàng
+
+                        </label>
+
+                        <textarea name="lyDoHuy"
+                                  class="form-control"
+                                  rows="4"
+                                  maxlength="500"
+                                  placeholder="Nhập lý do hủy đơn hàng..."
+                                  required></textarea>
+
+                    </div>
+
+                    <div class="modal-footer">
+
+                        <button type="button"
+                                class="btn btn-secondary"
+                                data-bs-dismiss="modal">
+
+                            Quay lại
+
+                        </button>
+
+                        <button type="submit"
+                                class="btn btn-danger">
+
+                            Xác nhận hủy đơn
+
+                        </button>
+
+                    </div>
+
+                </form>
+
+            </div>
+
+        </div>
+
+    </div>
+
+<?php endif; ?>
 
                 <?php if (
                     $dh['tenPhuongThuc'] === 'ChuyenKhoan' &&
@@ -700,6 +868,7 @@ unset($dh);
     <?php endforeach; ?>
 
 </main>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
 <footer class="chan-trang text-center">
 

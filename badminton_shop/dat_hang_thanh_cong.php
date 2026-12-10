@@ -59,12 +59,24 @@ if (!$donHang) {
 
 // Lấy chi tiết đơn hàng
 $cauLenh = $ketNoi->prepare(
-    "SELECT * FROM chi_tiet_don_hang
-     WHERE donHang_id = ?
-     ORDER BY id ASC"
+    "SELECT ct.*,
+            CASE WHEN bt.mauSac = ct.mauSac THEN bt.hinhAnh END AS hinhAnhBienThe,
+            (SELECT b.hinhAnh FROM bien_the b
+             WHERE b.sanPham_id = bt.sanPham_id
+               AND b.mauSac = ct.mauSac
+               AND b.trangThai = 1
+               AND b.hinhAnh IS NOT NULL
+               AND b.hinhAnh <> ''
+             ORDER BY b.id LIMIT 1) AS hinhAnhCungMau,
+            sp.hinhAnh AS hinhAnhSanPham
+     FROM chi_tiet_don_hang ct
+     LEFT JOIN bien_the bt ON ct.bienThe_id = bt.id
+     LEFT JOIN san_pham sp ON bt.sanPham_id = sp.id
+     WHERE ct.donHang_id = ?
+     ORDER BY ct.id ASC"
 );
 
-$cauLenh->execute([$id]);
+
 
 $danhSachSanPham = $cauLenh->fetchAll();
 
@@ -101,13 +113,13 @@ $trangThai = $danhSachTrangThai[
     <style>
 
         body {
-            background: #fff5f8;
+            background: #f6fbf7;
             font-family: Arial, sans-serif;
-            color: #18181b;
+            color: #294b36;
         }
 
         .dau-trang {
-            background: #ad1457;
+            background: #6f987e;
             padding: 22px;
             text-align: center;
         }
@@ -126,7 +138,7 @@ $trangThai = $danhSachTrangThai[
             background: white;
             border-radius: 25px;
             padding: 35px;
-            box-shadow: 0 10px 40px rgba(173,20,87,.08);
+            box-shadow: 0 10px 40px rgba(111,152,126,.12);
         }
 
         .bieu-tuong {
@@ -134,8 +146,8 @@ $trangThai = $danhSachTrangThai[
             height: 100px;
             margin: 0 auto 20px;
             border-radius: 50%;
-            background: #fce4ec;
-            color: #e91e63;
+            background: #e6f2e9;
+            color: #8fbaa0;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -154,26 +166,39 @@ $trangThai = $danhSachTrangThai[
             }
         }
 
-        .chu-hong {
-            color: #e91e63;
+        .chu-xanh {
+            color: #8fbaa0;
         }
 
         .thong-tin {
-            background: #fff5f8;
+            background: #f6fbf7;
             padding: 22px;
             border-radius: 15px;
             margin-top: 25px;
         }
 
+        .text-secondary {
+            color: #526b5a !important;
+        }
+
+        .anh-san-pham {
+            width: 75px;
+            height: 90px;
+            object-fit: contain;
+            background: #f6fbf7;
+            border-radius: 10px;
+            flex-shrink: 0;
+        }
+
         .tong-tien {
             font-size: 28px;
             font-weight: 900;
-            color: #e91e63;
+            color: #8fbaa0;
         }
 
-        .nut-hong {
+        .nut-xanh {
             display: block;
-            background: #e91e63;
+            background: #8fbaa0;
             color: white;
             padding: 15px;
             border-radius: 10px;
@@ -182,13 +207,25 @@ $trangThai = $danhSachTrangThai[
             text-align: center;
         }
 
-        .nut-hong:hover {
-            background: #ad1457;
+        .nut-xanh:hover {
+            background: #6f987e;
+            color: white;
+        }
+
+        .btn-outline-success {
+            color: #6f987e;
+            border-color: #8fbaa0;
+        }
+
+        .btn-outline-success:hover,
+        .btn-outline-success:focus {
+            background: #6f987e;
+            border-color: #6f987e;
             color: white;
         }
 
         footer {
-            background: #18181b;
+            background: #294b36;
             color: white;
             padding: 30px;
             text-align: center;
@@ -239,7 +276,7 @@ $trangThai = $danhSachTrangThai[
 
             </div>
 
-            <h1 class="fw-bold chu-hong">
+            <h1 class="fw-bold chu-xanh">
 
                 Đặt hàng thành công!
 
@@ -327,7 +364,7 @@ $trangThai = $danhSachTrangThai[
 
             <h5 class="fw-bold mb-3">
 
-                <i class="bi bi-geo-alt-fill chu-hong"></i>
+                <i class="bi bi-geo-alt-fill chu-xanh"></i>
 
                 Thông tin nhận hàng
 
@@ -395,7 +432,32 @@ $trangThai = $danhSachTrangThai[
                             <tr>
 
                                 <td>
-
+                                    <?php
+                                    $duongDanAnh = '';
+                                    foreach ([
+                                        ['hinh_anh/bien_the/', $sp['hinhAnhBienThe']],
+                                        ['hinh_anh/bien_the/', $sp['hinhAnhCungMau']],
+                                        ['hinh_anh/san_pham/', $sp['hinhAnhSanPham']]
+                                    ] as [$thuMuc, $tenAnh]) {
+                                        if (empty($tenAnh)) continue;
+                                        $tenAnh = basename($tenAnh);
+                                        if (is_file(__DIR__ . '/' . $thuMuc . $tenAnh)) {
+                                            $duongDanAnh = $thuMuc . rawurlencode($tenAnh);
+                                            break;
+                                        }
+                                    }
+                                    ?>
+                                    <div class="d-flex align-items-center gap-3">
+                                        <?php if ($duongDanAnh !== ''): ?>
+                                            <img src="<?= hienThi($duongDanAnh) ?>"
+                                                 alt="<?= hienThi($sp['tenSanPham']) ?>"
+                                                 class="anh-san-pham">
+                                        <?php else: ?>
+                                            <div class="anh-san-pham d-flex align-items-center justify-content-center">
+                                                <i class="bi bi-image fs-2"></i>
+                                            </div>
+                                        <?php endif; ?>
+                                        <div>
                                     <strong>
 
                                         <?= hienThi($sp['tenSanPham']) ?>
@@ -412,6 +474,8 @@ $trangThai = $danhSachTrangThai[
 
                                     </div>
 
+                                        </div>
+                                    </div>
                                 </td>
 
                                 <td>
@@ -420,7 +484,7 @@ $trangThai = $danhSachTrangThai[
 
                                 </td>
 
-                                <td class="fw-bold chu-hong">
+                                <td class="fw-bold chu-xanh">
 
                                     <?= dinhDangTien($sp['thanhTien']) ?>
 
@@ -464,7 +528,19 @@ $trangThai = $danhSachTrangThai[
                 </strong>
 
             </div>
+                <?php if (!empty($donHang['maKhuyenMai'])): ?>
 
+    <div class="d-flex justify-content-between mb-3">
+
+        <span>Mã khuyến mãi</span>
+
+        <strong style="color: #8fbaa0;">
+            <?= htmlspecialchars($donHang['maKhuyenMai'], ENT_QUOTES, 'UTF-8') ?>
+        </strong>
+
+    </div>
+
+<?php endif; ?>
             <div class="d-flex justify-content-between mb-3">
 
                 <span>Giảm giá</span>
@@ -517,7 +593,7 @@ $trangThai = $danhSachTrangThai[
 ): ?>
 
     <a href="thanh_toan_qr.php?id=<?= $id ?>"
-       class="nut-hong mt-4">
+       class="nut-xanh mt-4">
 
         <i class="bi bi-qr-code"></i>
 
@@ -527,16 +603,18 @@ $trangThai = $danhSachTrangThai[
 
 <?php endif; ?>
 
-<a href="index.php"
-   class="nut-hong mt-4">
+
    <a href="don_hang_cua_toi.php"
-   class="nut-hong mt-4">
+   class="nut-xanh mt-4">
 
     <i class="bi bi-receipt"></i>
 
     XEM ĐƠN HÀNG CỦA TÔI
 
 </a>
+
+    <a href="index.php"
+   class="btn btn-outline-success w-100 mt-3">
 
     <i class="bi bi-bag-heart"></i>
 

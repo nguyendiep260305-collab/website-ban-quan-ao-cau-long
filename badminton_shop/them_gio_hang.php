@@ -1,9 +1,9 @@
 
 <?php
-session_start();
+require_once __DIR__ . '/cau_hinh/phan_quyen.php';
 
-require_once __DIR__ . '/cau_hinh/ket_noi.php';
-
+// Chỉ cho phép khách hàng có phiên hợp lệ
+kiemTraQuyen(['KhachHang']);  
 // Kiểm tra phương thức gửi dữ liệu
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     header("Location: index.php");

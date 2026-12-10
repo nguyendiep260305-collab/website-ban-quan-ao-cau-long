@@ -1,6 +1,6 @@
-
 <?php
 require_once __DIR__ . '/cau_hinh/phan_quyen.php';
+require_once __DIR__ . "/cau_hinh/tinh_khuyen_mai.php";
 
 kiemTraQuyen(['KhachHang']);
 
@@ -53,9 +53,18 @@ $cauLenh = $ketNoi->prepare(
     "SELECT ct.id,
             ct.soLuong,
             bt.id AS bienThe_id,
+            bt.sanPham_id,
             bt.mauSac,
             bt.size,
             bt.giaBan,
+            bt.hinhAnh AS hinhAnhBienThe,
+            (SELECT b.hinhAnh FROM bien_the b
+             WHERE b.sanPham_id = bt.sanPham_id
+               AND b.mauSac = bt.mauSac
+               AND b.trangThai = 1
+               AND b.hinhAnh IS NOT NULL
+               AND b.hinhAnh <> ''
+             ORDER BY b.id LIMIT 1) AS hinhAnhCungMau,
             sp.tenSP,
             sp.hinhAnh,
             th.tenThuongHieu,
@@ -133,6 +142,67 @@ $phiVanChuyen = 30000;
 
 // Chưa áp dụng khuyến mãi
 $tienGiamGia = 0;
+// Lấy danh sách voucher đang có hiệu lực
+$cauLenhKhuyenMai = $ketNoi->query("
+    SELECT *
+    FROM khuyen_mai
+    WHERE trangThai = 1
+    AND ngayBatDau <= NOW()
+    AND ngayKetThuc >= NOW()
+    ORDER BY ngayKetThuc ASC
+");
+
+$danhSachKhuyenMai = $cauLenhKhuyenMai->fetchAll();
+
+// Kiểm tra điều kiện sử dụng từng voucher
+foreach ($danhSachKhuyenMai as $viTri => $voucher) {
+
+    $danhSachKhuyenMai[$viTri]['duDieuKien'] = false;
+    $danhSachKhuyenMai[$viTri]['tienDuocGiam'] = 0;
+
+    try {
+
+        $ketQua = tinhKhuyenMai(
+            $ketNoi,
+            $voucher['maKhuyenMai'],
+            $danhSachSanPham
+        );
+
+        $danhSachKhuyenMai[$viTri]['duDieuKien'] = true;
+
+        $danhSachKhuyenMai[$viTri]['tienDuocGiam'] =
+            $ketQua['tienGiamGia'];
+
+        $danhSachKhuyenMai[$viTri]['thongBao'] =
+            'Đủ điều kiện áp dụng';
+
+    } catch (PDOException $loi) {
+
+        error_log($loi->getMessage());
+
+        $danhSachKhuyenMai[$viTri]['thongBao'] =
+            'Chưa thể kiểm tra voucher';
+
+    } catch (RuntimeException $loi) {
+
+        if ($tienHang < $voucher['donToiThieu']) {
+
+            $tienConThieu =
+                $voucher['donToiThieu'] - $tienHang;
+
+            $danhSachKhuyenMai[$viTri]['thongBao'] =
+                'Mua thêm ' . dinhDangTien($tienConThieu)
+                . ' để sử dụng';
+
+        } else {
+
+            $danhSachKhuyenMai[$viTri]['thongBao'] =
+                $loi->getMessage();
+
+        }
+    }
+}
+
 
 $tongTien = $tienHang
     + $phiVanChuyen
@@ -179,14 +249,14 @@ unset($_SESSION['thongBaoDatHang']);
     <style>
 
         :root {
-            --hong: #e91e63;
-            --hong-dam: #ad1457;
-            --hong-nhat: #fff5f8;
-            --den: #18181b;
+            --xanh: #8fbaa0;
+            --xanh-dam: #6f987e;
+            --xanh-nhat: #f6fbf7;
+            --den: #294b36;
         }
 
         body {
-            background: var(--hong-nhat);
+            background: var(--xanh-nhat);
             color: var(--den);
             font-family: Arial, sans-serif;
         }
@@ -196,7 +266,7 @@ unset($_SESSION['thongBaoDatHang']);
         }
 
         .dau-trang {
-            background: var(--hong-dam);
+            background: var(--xanh-dam);
             padding: 20px 0;
         }
 
@@ -216,7 +286,7 @@ unset($_SESSION['thongBaoDatHang']);
         }
 
         .chu-hong {
-            color: var(--hong);
+            color: var(--xanh);
         }
 
         .tien-trinh {
@@ -238,14 +308,14 @@ unset($_SESSION['thongBaoDatHang']);
         }
 
         .buoc-hien-tai {
-            color: var(--hong);
+            color: var(--xanh);
         }
 
         .lua-chon {
             display: flex;
             align-items: flex-start;
             gap: 12px;
-            border: 1px solid #eadde3;
+            border: 1px solid #dcebe0;
             border-radius: 12px;
             padding: 18px;
             margin-bottom: 12px;
@@ -254,18 +324,18 @@ unset($_SESSION['thongBaoDatHang']);
         }
 
         .lua-chon:hover {
-            border-color: var(--hong);
-            background: #fffafd;
+            border-color: var(--xanh);
+            background: #f6fbf7;
         }
 
         .lua-chon:has(input:checked) {
-            border-color: var(--hong);
-            background: #fff0f5;
+            border-color: var(--xanh);
+            background: #e6f2e9;
         }
 
         .form-check-input:checked {
-            background-color: var(--hong);
-            border-color: var(--hong);
+            background-color: var(--xanh);
+            border-color: var(--xanh);
         }
 
         .anh-san-pham {
@@ -273,11 +343,11 @@ unset($_SESSION['thongBaoDatHang']);
             height: 105px;
             object-fit: contain;
             border-radius: 10px;
-            background: #fafafa;
+            background: #f6fbf7;
         }
 
         .nut-hong {
-            background: var(--hong);
+            background: var(--xanh);
             color: white;
             border: none;
             border-radius: 10px;
@@ -287,7 +357,7 @@ unset($_SESSION['thongBaoDatHang']);
         }
 
         .nut-hong:hover {
-            background: var(--hong-dam);
+            background: var(--xanh-dam);
         }
 
         .nut-hong:disabled {
@@ -296,7 +366,7 @@ unset($_SESSION['thongBaoDatHang']);
         }
 
         .tong-tien {
-            color: var(--hong);
+            color: var(--xanh);
             font-size: 28px;
             font-weight: 900;
         }
@@ -307,8 +377,8 @@ unset($_SESSION['thongBaoDatHang']);
         }
 
         .form-control:focus {
-            border-color: var(--hong);
-            box-shadow: 0 0 0 3px #fce4ec;
+            border-color: var(--xanh);
+            box-shadow: 0 0 0 3px rgba(143, 186, 160, 0.2);
         }
 
         footer {
@@ -543,9 +613,20 @@ unset($_SESSION['thongBaoDatHang']);
 
                         <?php
 
-                        $duongDanAnh =
-                            'hinh_anh/san_pham/'
-                            . basename($sp['hinhAnh'] ?? '');
+                        $duongDanAnh = '';
+                        // Ưu tiên ảnh biến thể, ảnh cùng màu, rồi ảnh gốc.
+                        foreach ([
+                            ['hinh_anh/bien_the/', $sp['hinhAnhBienThe']],
+                            ['hinh_anh/bien_the/', $sp['hinhAnhCungMau']],
+                            ['hinh_anh/san_pham/', $sp['hinhAnh']]
+                        ] as [$thuMuc, $tenAnh]) {
+                            if (empty($tenAnh)) continue;
+                            $tenAnh = basename($tenAnh);
+                            if (is_file(__DIR__ . '/' . $thuMuc . $tenAnh)) {
+                                $duongDanAnh = $thuMuc . rawurlencode($tenAnh);
+                                break;
+                            }
+                        }
 
                         $thanhTien =
                             $sp['giaBan'] * $sp['soLuong'];
@@ -556,8 +637,7 @@ unset($_SESSION['thongBaoDatHang']);
                                     border-bottom pb-3 mb-3">
 
                             <?php if (
-                                !empty($sp['hinhAnh']) &&
-                                is_file(__DIR__ . '/' . $duongDanAnh)
+                                $duongDanAnh !== ''
                             ): ?>
 
                                 <img
@@ -739,6 +819,163 @@ unset($_SESSION['thongBaoDatHang']);
 
                     </h4>
 
+<!-- Danh sách voucher gợi ý -->
+<div class="mb-4">
+
+    <h6 class="fw-bold mb-3" style="color: #8fbaa0;">
+        <i class="bi bi-gift"></i>
+        Voucher dành cho bạn
+    </h6>
+
+    <?php if (!empty($danhSachKhuyenMai)): ?>
+
+        <?php foreach ($danhSachKhuyenMai as $voucher): ?>
+
+           <div class="d-flex align-items-center gap-2 p-2 mb-2"
+     style="background: <?= $voucher['duDieuKien'] ? '#f6fbf7' : '#f2f2f2' ?>;
+            border: 1px dashed <?= $voucher['duDieuKien'] ? '#8fbaa0' : '#bdbdbd' ?>;
+            border-radius: 10px;">
+
+                <div class="text-white text-center p-2"
+      style="background: <?= $voucher['duDieuKien'] ? '#8fbaa0' : '#999999' ?>;
+            border-radius: 8px;
+            min-width: 75px;">
+
+                    <div class="fw-bold">
+
+                        <?php if ($voucher['loaiGiam'] === 'PhanTram'): ?>
+
+                            <?= (float)$voucher['giaTriGiam'] ?>%
+
+                        <?php else: ?>
+
+                            <?= dinhDangTien($voucher['giaTriGiam']) ?>
+
+                        <?php endif; ?>
+
+                    </div>
+
+                    <small>GIẢM GIÁ</small>
+
+                </div>
+
+                <div class="flex-grow-1">
+
+                    <div class="fw-bold">
+                        <?= hienThi($voucher['maKhuyenMai']) ?>
+                    </div>
+
+                    <small class="d-block">
+                        Đơn từ
+                        <?= dinhDangTien($voucher['donToiThieu']) ?>
+                    </small>
+
+                    <?php if ($voucher['giamToiDa'] !== null): ?>
+
+                        <small class="d-block">
+                            Giảm tối đa
+                            <?= dinhDangTien($voucher['giamToiDa']) ?>
+                        </small>
+
+                    <?php endif; ?>
+
+                    <small class="text-muted">
+                        HSD:
+                        <?= date('d/m/Y', strtotime($voucher['ngayKetThuc'])) ?>
+                    </small>
+                    <?php if ($voucher['duDieuKien']): ?>
+
+    <small class="d-block text-success fw-bold mt-1">
+        <i class="bi bi-check-circle"></i>
+        Đủ điều kiện áp dụng
+    </small>
+
+    <small class="d-block fw-bold"
+           style="color: #8fbaa0;">
+        Tiết kiệm
+        <?= dinhDangTien($voucher['tienDuocGiam']) ?>
+    </small>
+
+<?php else: ?>
+
+    <small class="d-block text-danger mt-1">
+        <?= hienThi($voucher['thongBao']) ?>
+    </small>
+
+<?php endif; ?>
+
+                </div>
+
+                <button type="button"
+                        class="btn btn-sm text-white"
+                        style="background: <?= $voucher['duDieuKien'] ? '#8fbaa0' : '#999999' ?>;"
+                        data-ma="<?= hienThi($voucher['maKhuyenMai']) ?>"
+                        <?= !$voucher['duDieuKien'] ? 'disabled' : '' ?>
+                        onclick="document.getElementById('oMaKhuyenMai').value = this.dataset.ma; document.getElementById('nutApDung').click();">
+                    Chọn
+                </button>
+
+            </div>
+
+        <?php endforeach; ?>
+
+    <?php else: ?>
+
+        <small class="text-muted">
+            Hiện chưa có voucher khả dụng.
+        </small>
+
+    <?php endif; ?>
+
+</div>
+
+                      <!-- Nhập mã giảm giá -->
+<div class="mb-4">
+
+    <label class="form-label fw-bold">
+        <i class="bi bi-ticket-perforated"
+           style="color: #8fbaa0"></i>
+        Mã giảm giá
+    </label>
+
+    <div class="input-group">
+
+        <input type="text"
+               id="oMaKhuyenMai"
+               class="form-control text-uppercase"
+               placeholder="Nhập mã giảm giá..."
+               maxlength="50">
+
+        <button type="button"
+                id="nutApDung"
+                class="btn text-white"
+                style="background: #8fbaa0">
+
+            Áp dụng
+
+        </button>
+
+    </div>
+
+    <input type="hidden"
+           name="maKhuyenMai"
+           id="maKhuyenMai"
+           value="">
+
+    <div id="thongBaoKhuyenMai"
+         class="small mt-2"></div>
+
+    <button type="button"
+            id="nutBoMa"
+            class="btn btn-outline-danger btn-sm mt-2 d-none">
+
+        Bỏ mã giảm giá
+
+    </button>
+
+</div>
+
+<hr>
                     <div class="d-flex
                                 justify-content-between mb-3">
 
@@ -783,7 +1020,7 @@ unset($_SESSION['thongBaoDatHang']);
 
                         <span>Giảm giá</span>
 
-                        <strong class="text-success">
+                        <strong class="text-success" id="hienThiGiamGia">
 
                             -<?= dinhDangTien($tienGiamGia) ?>
 
@@ -797,7 +1034,7 @@ unset($_SESSION['thongBaoDatHang']);
 
                         <span>Tổng thanh toán</span>
 
-                        <div class="tong-tien">
+                        <div class="tong-tien" id="hienThiTongTien">
 
                             <?= dinhDangTien($tongTien) ?>
 
@@ -883,6 +1120,126 @@ formDatHang.addEventListener('submit', function(e) {
 });
 
 </script>
+<script>
+document.getElementById('nutApDung')
+    .addEventListener('click', async function() {
 
+    const oMa = document.getElementById('oMaKhuyenMai');
+    const thongBao = document.getElementById('thongBaoKhuyenMai');
+    const maAn = document.getElementById('maKhuyenMai');
+    const nutBoMa = document.getElementById('nutBoMa');
+
+    const ma = oMa.value.trim().toUpperCase();
+
+    maAn.value = '';
+    document.getElementById('hienThiGiamGia').textContent =
+    '-0 đ';
+
+document.getElementById('hienThiTongTien').textContent =
+    Number(<?= json_encode((float)$tienHang + (float)$phiVanChuyen) ?>)
+    .toLocaleString('vi-VN') + ' đ';
+    nutBoMa.classList.add('d-none');
+
+    if (ma === '') {
+        thongBao.className = 'small mt-2 text-danger';
+        thongBao.textContent = 'Vui lòng nhập mã giảm giá!';
+        return;
+    }
+
+    const duLieu = new FormData();
+
+    duLieu.append('maKhuyenMai', ma);
+
+    duLieu.append(
+        'maBaoMat',
+        <?= json_encode($_SESSION['maBaoMat']) ?>
+    );
+
+    this.disabled = true;
+    this.textContent = 'Đang kiểm tra...';
+    oMa.disabled = true;
+
+    try {
+
+        const phanHoi = await fetch(
+            'ap_dung_khuyen_mai.php',
+            {
+                method: 'POST',
+                body: duLieu
+            }
+        );
+
+        const ketQua = await phanHoi.json();
+
+        if (ketQua.thanhCong) {
+
+            maAn.value = ketQua.maKhuyenMai;
+            document.getElementById('hienThiGiamGia').textContent =
+    '-' + Number(ketQua.tienGiamGia).toLocaleString('vi-VN') + ' đ';
+
+document.getElementById('hienThiTongTien').textContent =
+    Number(ketQua.tongTien).toLocaleString('vi-VN') + ' đ';
+
+            thongBao.className = 'small mt-2 text-success';
+
+            thongBao.textContent =
+                'Áp dụng thành công! Giảm '
+                + Number(ketQua.tienGiamGia)
+                    .toLocaleString('vi-VN')
+                + ' đ';
+
+            nutBoMa.classList.remove('d-none');
+
+        } else {
+
+            thongBao.className = 'small mt-2 text-danger';
+            thongBao.textContent = ketQua.thongBao;
+
+        }
+
+    } catch (loi) {
+
+        thongBao.className = 'small mt-2 text-danger';
+
+        thongBao.textContent =
+            'Không thể kiểm tra mã giảm giá!';
+
+        console.error(loi);
+
+    } finally {
+
+        this.disabled = false;
+        this.textContent = 'Áp dụng';
+        oMa.disabled = false;
+
+    }
+});
+
+document.getElementById('nutBoMa')
+    .addEventListener('click', function() {
+
+    document.getElementById('oMaKhuyenMai').value = '';
+    document.getElementById('maKhuyenMai').value = '';
+    document.getElementById('thongBaoKhuyenMai').textContent = '';
+        document.getElementById('hienThiGiamGia').textContent = '0 đ';
+
+document.getElementById('hienThiTongTien').textContent =
+    <?= json_encode(dinhDangTien($tienHang + $phiVanChuyen)) ?>;
+    this.classList.add('d-none');
+});
+
+document.getElementById('oMaKhuyenMai')
+    .addEventListener('input', function() {
+
+    document.getElementById('maKhuyenMai').value = '';
+    document.getElementById('thongBaoKhuyenMai').textContent = '';
+           document.getElementById('hienThiGiamGia').textContent = '0 đ';
+
+document.getElementById('hienThiTongTien').textContent =
+    <?= json_encode(dinhDangTien($tienHang + $phiVanChuyen)) ?>;
+    document.getElementById('nutBoMa')
+        .classList.add('d-none');
+});
+</script>
 </body>
 </html>

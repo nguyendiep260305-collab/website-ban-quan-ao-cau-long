@@ -113,13 +113,13 @@ unset(
     <style>
 
         body {
-            background: #fff5f8;
-            color: #18181b;
+            background: #f6fbf7;
+            color: #294b36;
             font-family: Arial, sans-serif;
         }
 
         .dau-trang {
-            background: #ad1457;
+            background: #6f987e;
             padding: 20px 0;
         }
 
@@ -139,19 +139,19 @@ unset(
         }
 
         .the-dia-chi {
-            border: 1px solid #f3dce5;
+            border: 1px solid #dcebe0;
             border-radius: 12px;
             padding: 20px;
             margin-bottom: 15px;
         }
 
         .dia-chi-mac-dinh {
-            border: 2px solid #e91e63;
-            background: #fffafd;
+            border: 2px solid #8fbaa0;
+            background: #f6fbf7;
         }
 
         .nut-hong {
-            background: #e91e63;
+            background: #8fbaa0;
             color: white;
             border: none;
             padding: 14px;
@@ -160,7 +160,7 @@ unset(
         }
 
         .nut-hong:hover {
-            background: #ad1457;
+            background: #6f987e;
             color: white;
         }
 
@@ -170,21 +170,21 @@ unset(
         }
 
         .form-control:focus {
-            border-color: #e91e63;
-            box-shadow: 0 0 0 3px #fce4ec;
+            border-color: #8fbaa0;
+            box-shadow: 0 0 0 3px #e6f2e9;
         }
 
         .form-check-input:checked {
-            background-color: #e91e63;
-            border-color: #e91e63;
+            background-color: #8fbaa0;
+            border-color: #8fbaa0;
         }
 
         .chu-hong {
-            color: #e91e63;
+            color: #8fbaa0;
         }
 
         footer {
-            background: #18181b;
+            background: #294b36;
             color: white;
             padding: 30px;
             margin-top: 60px;

@@ -1,14 +1,44 @@
 
 <?php
-session_start();
+require_once __DIR__ . '/cau_hinh/phan_quyen.php';
 
-require_once __DIR__ . '/cau_hinh/ket_noi.php';
+kiemTraPhienDangNhap();
 
 if (empty($_SESSION['maBaoMat'])) {
     $_SESSION['maBaoMat'] = bin2hex(random_bytes(32));
 }
 
 $daDangNhap = isset($_SESSION['taiKhoan_id']);
+// Lấy danh sách sản phẩm yêu thích
+$danhSachYeuThich = [];
+
+if (
+    $daDangNhap &&
+    ($_SESSION['vaiTro'] ?? '') === 'KhachHang'
+) {
+
+    $cauLenh = $ketNoi->prepare(
+        "SELECT yt.sanPham_id
+         FROM yeu_thich yt
+         JOIN khach_hang kh
+            ON yt.khachHang_id = kh.id
+         JOIN tai_khoan tk
+            ON kh.taiKhoan_id = tk.id
+         WHERE kh.taiKhoan_id = ?
+           AND kh.trangThai = 1
+           AND tk.trangThai = 1"
+    );
+
+    $cauLenh->execute([
+        $_SESSION['taiKhoan_id']
+    ]);
+
+    $danhSachYeuThich = array_map(
+        'intval',
+        $cauLenh->fetchAll(PDO::FETCH_COLUMN)
+    );
+
+}
 
 // Hàm hiển thị dữ liệu an toàn
 function hienThi($giaTri) {
@@ -123,9 +153,7 @@ $danhSachSanPham = $cauLenh->fetchAll();
         rel="stylesheet">
 
     <!-- CSS riêng -->
-    <link rel="stylesheet"
-          href="giao_dien/trang_chu.css">
-
+    <link rel="stylesheet" href="giao_dien/trang_chu.css?v=20261205">
 </head>
 
 <body>
@@ -157,7 +185,17 @@ $danhSachSanPham = $cauLenh->fetchAll();
                         <?= hienThi($_SESSION['tenDangNhap']) ?>
 
                     </strong>
+                       <?php if (($_SESSION['vaiTro'] ?? '') === 'KhachHang'): ?>
 
+    <a href="tai_khoan_cua_toi.php"
+       class="text-white text-decoration-none ms-3">
+
+        <i class="bi bi-person-circle"></i>
+        Tài khoản của tôi
+
+    </a>
+
+<?php endif; ?>
                     <?php if (in_array(
                         $_SESSION['vaiTro'] ?? '',
                         ['Admin', 'NhanVien'],
@@ -268,22 +306,38 @@ $danhSachSanPham = $cauLenh->fetchAll();
 
             </div>
 
-            <div class="col-md-2 text-md-end">
+<div class="col-md-2 d-flex align-items-center justify-content-end gap-4">
 
-                <a href="gio_hang.php"
-                   class="gio-hang">
+    <a href="yeu_thich.php"
+       class="d-flex flex-column align-items-center text-decoration-none text-nowrap"
+       style="color: #8fbaa0;">
 
-                    <i class="bi bi-cart3"></i>
+<div class="position-relative">
 
-                    <span class="fs-6">
+    <i class="bi bi-heart fs-3"></i>
 
-                        Giỏ hàng
+    <span id="soLuongYeuThich"
+          class="position-absolute top-0 start-100 translate-middle badge rounded-pill"
+          style="background: #8fbaa0; font-size: 11px;">
 
-                    </span>
+        <?= count($danhSachYeuThich) ?>
 
-                </a>
+    </span>
 
-            </div>
+</div>        <span class="fw-bold">Yêu thích</span>
+
+    </a>
+
+    <a href="gio_hang.php"
+       class="d-flex flex-column align-items-center text-decoration-none text-nowrap"
+       style="color: #8fbaa0;">
+
+        <i class="bi bi-cart3 fs-3"></i>
+        <span class="fw-bold">Giỏ hàng</span>
+
+    </a>
+
+</div>
 
         </div>
 
@@ -363,9 +417,9 @@ $danhSachSanPham = $cauLenh->fetchAll();
 
                 <a href="#san-pham">
 
-                    <img src="hinh_anh/banner/banner.jpg"
-                         class="anh-banner"
-                         alt="Bộ sưu tập cầu lông">
+                  <img src="hinh_anh/banner/banner_moi.jpg"
+     class="anh-banner"
+     alt="Bộ sưu tập cầu lông">
 
                 </a>
 
@@ -496,13 +550,12 @@ $danhSachSanPham = $cauLenh->fetchAll();
 
         <?php
 
-        $anhDanhMuc = [
-            'Áo cầu lông' => 'ao.jpg',
-            'Quần cầu lông' => 'quan.jpg',
-            'Váy cầu lông' => 'vay.jpg',
-            'Bộ quần áo cầu lông' => 'bo.jpg'
-        ];
-
+    $anhDanhMuc = [
+    1 => 'ao.jpg',
+    2 => 'giay.jpg',
+    3 => 'balo.jpg',
+    4 => 'vot.jpg'
+];
         ?>
 
         <div class="row g-4 justify-content-center">
@@ -513,7 +566,7 @@ $danhSachSanPham = $cauLenh->fetchAll();
 
                 $tenDanhMuc = $dm['tenDanhMuc'];
 
-                $tenAnh = $anhDanhMuc[$tenDanhMuc] ?? '';
+                $tenAnh = $anhDanhMuc[(int)$dm['id']] ?? '';
 
                 $duongDanAnh = 'hinh_anh/danh_muc/' . $tenAnh;
 
@@ -589,6 +642,13 @@ $danhSachNoiBat = array_values(
 
 $danhSachNoiBat = array_slice($danhSachNoiBat, 0, 4);
 function hienThiTheSanPham($sp, $nhan) {
+    global $danhSachYeuThich;
+
+$daYeuThich = in_array(
+    (int)$sp['id'],
+    $danhSachYeuThich,
+    true
+);
 
     $duongDanAnh = 'hinh_anh/san_pham/'
         . basename($sp['hinhAnh'] ?? '');
@@ -608,7 +668,16 @@ function hienThiTheSanPham($sp, $nhan) {
                     </span>
 
                 <?php endif; ?>
+              <button type="button"
+    class="nut-yeu-thich <?= $daYeuThich ? 'da-yeu-thich' : '' ?>"
+    data-san-pham="<?= (int)$sp['id'] ?>"
+    aria-label="Yêu thích sản phẩm"
+    aria-pressed="<?= $daYeuThich ? 'true' : 'false' ?>"
+    title="<?= $daYeuThich ? 'Bỏ yêu thích' : 'Thêm vào yêu thích' ?>">
 
+    <i class="bi <?= $daYeuThich ? 'bi-heart-fill' : 'bi-heart' ?>"></i>
+
+</button>
                 <a href="chi_tiet_san_pham.php?id=<?= (int)$sp['id'] ?>">
 
                     <?php if (
@@ -1049,6 +1118,106 @@ function hienThiTheSanPham($sp, $nhan) {
 
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+document.querySelectorAll('.nut-yeu-thich').forEach(function(nut) {
 
+    nut.addEventListener('click', async function(event) {
+
+        event.preventDefault();
+        event.stopPropagation();
+
+        const daDangNhap = <?= json_encode($daDangNhap) ?>;
+
+        if (!daDangNhap) {
+            alert('Vui lòng đăng nhập để yêu thích sản phẩm!');
+            window.location.href = 'dang_nhap.php';
+            return;
+        }
+
+        const vaiTro = <?= json_encode($_SESSION['vaiTro'] ?? '') ?>;
+
+        if (vaiTro !== 'KhachHang') {
+            alert('Vui lòng sử dụng tài khoản khách hàng!');
+            return;
+        }
+
+        const sanPham_id = this.dataset.sanPham;
+
+        const duLieu = new FormData();
+
+        duLieu.append('sanPham_id', sanPham_id);
+
+        duLieu.append(
+            'maBaoMat',
+            <?= json_encode($_SESSION['maBaoMat']) ?>
+        );
+
+        this.disabled = true;
+
+        try {
+
+            const phanHoi = await fetch(
+                'xu_ly_yeu_thich.php',
+                {
+                    method: 'POST',
+                    body: duLieu
+                }
+            );
+
+            const ketQua = await phanHoi.json();
+
+            if (ketQua.thanhCong) {
+                 const oSoLuong = document.getElementById('soLuongYeuThich');
+
+if (oSoLuong) {
+    let soLuong = Number(oSoLuong.textContent.trim()) || 0;
+
+    soLuong += ketQua.daYeuThich ? 1 : -1;
+
+    oSoLuong.textContent = Math.max(0, soLuong);
+}
+                this.classList.toggle(
+                    'da-yeu-thich',
+                    ketQua.daYeuThich
+                );
+
+                this.querySelector('i').className =
+                    ketQua.daYeuThich
+                    ? 'bi bi-heart-fill'
+                    : 'bi bi-heart';
+
+                this.setAttribute(
+                    'aria-pressed',
+                    String(ketQua.daYeuThich)
+                );
+
+                this.title = ketQua.daYeuThich
+                    ? 'Bỏ yêu thích'
+                    : 'Thêm vào yêu thích';
+
+                alert(ketQua.thongBao);
+
+            } else {
+
+                alert(ketQua.thongBao);
+
+            }
+
+        } catch (loi) {
+
+            console.error(loi);
+
+            alert('Không thể xử lý yêu thích. Vui lòng thử lại!');
+
+        } finally {
+
+            this.disabled = false;
+
+        }
+
+    });
+
+});
+</script>
 </body>
 </html>

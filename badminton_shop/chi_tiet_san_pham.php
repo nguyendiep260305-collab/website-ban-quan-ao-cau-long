@@ -1,9 +1,8 @@
 
 <?php
-session_start();
+require_once __DIR__ . '/cau_hinh/phan_quyen.php';
 
-require_once __DIR__ . '/cau_hinh/ket_noi.php';
-
+kiemTraPhienDangNhap();
 if (empty($_SESSION['maBaoMat'])) {
     $_SESSION['maBaoMat'] = bin2hex(random_bytes(32));
 }
@@ -58,6 +57,7 @@ $cauLenh = $ketNoi->prepare(
             bt.mauSac,
             bt.size,
             bt.giaBan,
+            bt.hinhAnh,
             COALESCE(kh.soLuongTon, 0) AS soLuongTon
      FROM bien_the bt
      LEFT JOIN kho_hang kh
@@ -75,8 +75,20 @@ $danhSachMau = array_unique(
     array_column($danhSachBienThe, 'mauSac')
 );
 
-$duongDanAnh = 'hinh_anh/san_pham/'
-    . basename($sanPham['hinhAnh'] ?? '');
+// Chỉ sử dụng ảnh thực sự tồn tại trong thư mục.
+function layDuongDanAnh($thuMuc, $tenAnh) {
+    $tenAnh = basename((string)$tenAnh);
+    if ($tenAnh === '' || !is_file(__DIR__ . '/' . $thuMuc . $tenAnh)) {
+        return '';
+    }
+    return $thuMuc . rawurlencode($tenAnh);
+}
+
+$duongDanAnh = layDuongDanAnh('hinh_anh/san_pham/', $sanPham['hinhAnh'] ?? '');
+foreach ($danhSachBienThe as &$bt) {
+    $bt['duongDanAnh'] = layDuongDanAnh('hinh_anh/bien_the/', $bt['hinhAnh'] ?? '');
+}
+unset($bt);
 ?>
 
 <!DOCTYPE html>
@@ -103,13 +115,13 @@ $duongDanAnh = 'hinh_anh/san_pham/'
     <style>
 
         body {
-            background: #fff7fa;
+            background: #f6fbf7;
             font-family: Arial, sans-serif;
-            color: #222;
+            color: #294b36;
         }
 
         .dau-trang {
-            background: #ad1457;
+            background: #6f987e;
             padding: 18px 0;
         }
 
@@ -125,24 +137,24 @@ $duongDanAnh = 'hinh_anh/san_pham/'
             height: 480px;
             object-fit: contain;
             border-radius: 15px;
-            background: #fafafa;
+            background: #f6fbf7;
         }
 
         .thuong-hieu {
-            color: #ad1457;
+            color: #6f987e;
             letter-spacing: 3px;
             font-weight: bold;
             text-transform: uppercase;
         }
 
         .gia-ban {
-            color: #e91e63;
+            color: #8fbaa0;
             font-size: 34px;
             font-weight: bold;
         }
 
         .nut-hong {
-            background: #e91e63;
+            background: #8fbaa0;
             color: white;
             border: none;
             padding: 15px;
@@ -151,7 +163,7 @@ $duongDanAnh = 'hinh_anh/san_pham/'
         }
 
         .nut-hong:hover {
-            background: #ad1457;
+            background: #6f987e;
             color: white;
         }
 
@@ -167,7 +179,7 @@ $duongDanAnh = 'hinh_anh/san_pham/'
         }
 
         .chan-trang {
-            background: #18181b;
+            background: #294b36;
             color: white;
             padding: 30px;
             margin-top: 50px;
@@ -183,6 +195,47 @@ $duongDanAnh = 'hinh_anh/san_pham/'
                 height: 320px;
             }
 
+        }
+
+
+        .btn-danger {
+            background-color: #8fbaa0;
+            border-color: #8fbaa0;
+            color: #294b36;
+        }
+
+        .btn-danger:hover,
+        .btn-danger:focus {
+            background-color: #6f987e;
+            border-color: #6f987e;
+            color: #fff;
+        }
+
+        .btn-outline-danger {
+            color: #6f987e;
+            border-color: #8fbaa0;
+        }
+
+        .btn-outline-danger:hover,
+        .btn-outline-danger:focus {
+            background-color: #e6f2e9;
+            border-color: #6f987e;
+            color: #294b36;
+        }
+
+        .text-danger,
+        .bi.text-danger {
+            color: #6f987e !important;
+        }
+
+        .form-select:focus,
+        .form-control:focus {
+            border-color: #8fbaa0;
+            box-shadow: 0 0 0 .25rem rgba(143, 186, 160, .2);
+        }
+
+        .table {
+            --bs-table-color: #294b36;
         }
 
     </style>
@@ -262,28 +315,18 @@ $duongDanAnh = 'hinh_anh/san_pham/'
             <!-- Hình ảnh sản phẩm -->
             <div class="col-lg-6">
 
-                <?php if (
-                    !empty($sanPham['hinhAnh']) &&
-                    is_file(__DIR__ . '/' . $duongDanAnh)
-                ): ?>
-
-                    <img
-                        src="<?= hienThi($duongDanAnh) ?>"
-                        alt="<?= hienThi($sanPham['tenSP']) ?>"
-                        class="anh-san-pham">
-
-                <?php else: ?>
-
-                    <div class="bg-light rounded
-                                text-center py-5">
-
-                        <i class="bi bi-image fs-1"></i>
-
-                        <p>Chưa có hình ảnh</p>
-
-                    </div>
-
-                <?php endif; ?>
+                <img id="anhSanPham"
+                     <?php if ($duongDanAnh !== ''): ?>
+                         src="<?= hienThi($duongDanAnh) ?>"
+                     <?php else: ?>hidden<?php endif; ?>
+                     alt="<?= hienThi($sanPham['tenSP']) ?>"
+                     class="anh-san-pham">
+                <div id="khongCoAnh" class="bg-light rounded text-center py-5"
+                     <?= $duongDanAnh !== '' ? 'hidden' : '' ?>>
+                    <i class="bi bi-image fs-1"></i>
+                    <p>Chưa có hình ảnh</p>
+                </div>
+                <p id="chuThichAnh" class="text-center text-secondary mt-2" aria-live="polite"></p>
 
             </div>
 
@@ -543,7 +586,239 @@ $duongDanAnh = 'hinh_anh/san_pham/'
         </table>
 
     </section>
+<?php
+// Lấy danh sách đánh giá sản phẩm
+$cauLenh = $ketNoi->prepare(
+    "SELECT dg.*, kh.hoTen
+     FROM danh_gia dg
+     JOIN khach_hang kh
+        ON dg.khachHang_id = kh.id
+     WHERE dg.sanPham_id = ?
+       AND dg.trangThai = 1
+     ORDER BY dg.ngayDanhGia DESC"
+);
 
+$cauLenh->execute([
+    $sanPham['id']
+]);
+
+$danhSachDanhGia = $cauLenh->fetchAll();
+
+$tongDanhGia = count($danhSachDanhGia);
+
+$tongSoSao = 0;
+
+$thongKeSao = [
+    1 => 0,
+    2 => 0,
+    3 => 0,
+    4 => 0,
+    5 => 0
+];
+
+foreach ($danhSachDanhGia as $dg) {
+
+    $sao = (int)$dg['soSao'];
+
+    if ($sao >= 1 && $sao <= 5) {
+        $tongSoSao += $sao;
+        $thongKeSao[$sao]++;
+    }
+
+}
+
+$diemTrungBinh = $tongDanhGia > 0
+    ? $tongSoSao / $tongDanhGia
+    : 0;
+?>
+
+<!-- ĐÁNH GIÁ SẢN PHẨM -->
+<section class="bg-white rounded-4 shadow-sm p-4 mt-4 mb-4"
+         id="danh-gia">
+
+    <h4 class="fw-bold mb-4">
+        ĐÁNH GIÁ SẢN PHẨM
+    </h4>
+
+    <div class="row align-items-center p-4 rounded-3 mx-0"
+         style="background: #e6f2e9; border: 1px solid #dcebe0;">
+
+        <!-- Điểm trung bình -->
+        <div class="col-md-3 text-center mb-3 mb-md-0"
+             style="color: #8fbaa0;">
+
+            <div>
+                <span class="display-5 fw-bold">
+                    <?= number_format($diemTrungBinh, 1) ?>
+                </span>
+
+                <span class="fs-5">/ 5</span>
+            </div>
+
+            <div class="fs-3">
+                <?= str_repeat('★', (int)round($diemTrungBinh)) ?>
+                <?= str_repeat('☆', 5 - (int)round($diemTrungBinh)) ?>
+            </div>
+
+            <div class="text-secondary">
+                <?= $tongDanhGia ?> lượt đánh giá
+            </div>
+
+        </div>
+
+        <!-- Bộ lọc đánh giá -->
+        <div class="col-md-9">
+
+            <div class="d-flex flex-wrap gap-2">
+
+                <button type="button"
+                        class="btn btn-danger nut-loc-danh-gia"
+                        data-sao="0">
+
+                    Tất cả (<?= $tongDanhGia ?>)
+
+                </button>
+
+                <?php for ($i = 5; $i >= 1; $i--): ?>
+
+                    <button type="button"
+                            class="btn btn-outline-danger nut-loc-danh-gia"
+                            data-sao="<?= $i ?>">
+
+                        <?= $i ?> sao
+                        (<?= $thongKeSao[$i] ?>)
+
+                    </button>
+
+                <?php endfor; ?>
+
+            </div>
+
+        </div>
+
+    </div>
+
+    <!-- Danh sách nhận xét -->
+    <div class="mt-4">
+
+        <?php foreach ($danhSachDanhGia as $dg): ?>
+
+            <div class="phieu-danh-gia border-bottom py-4"
+                 data-sao="<?= (int)$dg['soSao'] ?>">
+
+                <div class="d-flex gap-3">
+
+                    <div class="rounded-circle bg-light d-flex align-items-center justify-content-center"
+                         style="width: 48px; height: 48px; flex-shrink: 0;">
+
+                        <i class="bi bi-person fs-4"></i>
+
+                    </div>
+
+                    <div class="flex-grow-1">
+
+                        <div class="fw-bold">
+                            <?= hienThi($dg['hoTen']) ?>
+                        </div>
+
+                        <div style="color: #ffb400;"
+                             class="fs-5">
+
+                            <?= str_repeat('★', (int)$dg['soSao']) ?>
+                            <?= str_repeat('☆', 5 - (int)$dg['soSao']) ?>
+
+                        </div>
+
+                        <div class="small text-success mb-2">
+
+                            <i class="bi bi-patch-check-fill"></i>
+                            Đã mua hàng
+
+                        </div>
+
+                        <div class="small text-secondary mb-3">
+
+                            <?= date(
+                                'd/m/Y H:i',
+                                strtotime($dg['ngayDanhGia'])
+                            ) ?>
+
+                        </div>
+
+                        <p class="mb-0">
+
+                            <?= nl2br(hienThi($dg['noiDung'])) ?>
+
+                        </p>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        <?php endforeach; ?>
+
+        <div id="khongCoDanhGia"
+             class="text-center text-secondary py-5"
+             <?= $tongDanhGia > 0 ? 'hidden' : '' ?>>
+
+            <i class="bi bi-chat-square-text display-5"></i>
+
+            <p class="mt-3 mb-0">
+                Chưa có đánh giá phù hợp.
+            </p>
+
+        </div>
+
+    </div>
+
+</section>
+
+<script>
+document.querySelectorAll('.nut-loc-danh-gia')
+    .forEach(function(nut) {
+
+        nut.addEventListener('click', function() {
+
+            const sao = Number(this.dataset.sao);
+
+            document.querySelectorAll('.nut-loc-danh-gia')
+                .forEach(function(n) {
+
+                    n.classList.remove('btn-danger');
+                    n.classList.add('btn-outline-danger');
+
+                });
+
+            this.classList.remove('btn-outline-danger');
+            this.classList.add('btn-danger');
+
+            let soLuongHienThi = 0;
+
+            document.querySelectorAll('.phieu-danh-gia')
+                .forEach(function(phieu) {
+
+                    const hien =
+                        sao === 0 ||
+                        Number(phieu.dataset.sao) === sao;
+
+                    phieu.hidden = !hien;
+
+                    if (hien) {
+                        soLuongHienThi++;
+                    }
+
+                });
+
+            document.getElementById(
+                'khongCoDanhGia'
+            ).hidden = soLuongHienThi > 0;
+
+        });
+
+    });
+</script>
 </main>
 
 <footer class="chan-trang text-center">
@@ -575,6 +850,31 @@ const tamTinh = document.getElementById('tamTinh');
 const thongBao = document.getElementById('thongBaoTonKho');
 const nutThemGio = document.getElementById('nutThemGio');
 const bienThe_id = document.getElementById('bienThe_id');
+
+const anhGoc = <?= json_encode($duongDanAnh, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE) ?>;
+const anhSanPham = document.getElementById('anhSanPham');
+const khongCoAnh = document.getElementById('khongCoAnh');
+const chuThichAnh = document.getElementById('chuThichAnh');
+
+function capNhatAnh() {
+    const cungMau = danhSachBienThe.find(bt =>
+        bt.mauSac === mauSac.value && bt.duongDanAnh
+    );
+    const anhRieng = bienTheDangChon?.duongDanAnh || cungMau?.duongDanAnh || '';
+    const anh = anhRieng || anhGoc;
+    if (anh) {
+        anhSanPham.src = anh;
+        anhSanPham.hidden = false;
+        khongCoAnh.hidden = true;
+    } else {
+        anhSanPham.removeAttribute('src');
+        anhSanPham.hidden = true;
+        khongCoAnh.hidden = false;
+    }
+    chuThichAnh.textContent = mauSac.value
+        ? (anhRieng ? 'Màu: ' + mauSac.value : 'Chưa có ảnh riêng cho màu này')
+        : '';
+}
 
 let bienTheDangChon = null;
 
@@ -623,6 +923,8 @@ function capNhatBienThe() {
     bienTheDangChon = danhSachBienThe.find(
         bt => String(bt.id) === size.value
     ) || null;
+
+    capNhatAnh();
 
     soLuong.value = 1;
 
